@@ -1,9 +1,12 @@
 package integration
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
+
+	"github.com/Notifuse/liquidgo/v5/liquid"
 )
 
 // scalingFamily builds a template of size n from one shape of input: a large
@@ -68,7 +71,63 @@ var scalingFamilies = []scalingFamily{
 		return fmt.Sprintf("{%% assign parts = '%s' | split: '' %%}{%% assign b = parts | sort | uniq | join: ',' %%}{{ b.size }}", rep("ab", n))
 	}},
 	{"strip-html", 5000, func(n int) string { return fmt.Sprintf("{{ '%s' | strip_html | size }}", rep("<a", n)) }},
+	{"when-many-values", 1000, func(n int) string {
+		return "{% case 1 %}{% when 1" + rep(",1", n) + " %}x{% endcase %}"
+	}},
+	{"quoted-unclosed-brackets", 5000, func(n int) string {
+		return "{% cycle a'" + rep("[", n) + "' %}"
+	}},
 	{"truncatewords", 5000, func(n int) string { return fmt.Sprintf("{{ '%s' | truncatewords: 1000000 | size }}", rep("a ", n)) }},
+}
+
+// TestStripHTMLDataScalesLinearly keeps the trusted template fixed while the
+// data passed to its filter grows. Parsing a growing literal would measure a
+// different path and obscure the cost of the filter.
+func TestStripHTMLDataScalesLinearly(t *testing.T) {
+	if testing.Short() {
+		t.Skip("timing test")
+	}
+	env := newEnv("", emailLimits)
+	tmpl, err := liquid.ParseTemplate("{{ data | strip_html | size }}", &liquid.TemplateOptions{Environment: env})
+	if err != nil {
+		t.Fatal(err)
+	}
+	render := func(data map[string]interface{}) {
+		if _, err := tmpl.Render(context.Background(), data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	measure := func(data map[string]interface{}) time.Duration {
+		best := time.Duration(0)
+		for range 3 {
+			start := time.Now()
+			render(data)
+			if d := time.Since(start); best == 0 || d < best {
+				best = d
+			}
+		}
+		return best
+	}
+	const small, large = 500, 2000
+	smallData := map[string]interface{}{"data": rep("<script<!---->", small)}
+	largeData := map[string]interface{}{"data": rep("<script<!---->", large)}
+	measure(smallData)
+	allocSmall := allocated(func() { render(smallData) })
+	allocLarge := allocated(func() { render(largeData) })
+	if ratio := float64(allocLarge) / float64(max(allocSmall, 1)); ratio > 9 && allocLarge > 16<<20 {
+		t.Errorf("strip_html allocated x%.1f for x4 data", ratio)
+	}
+	for round := 0; round < 3; round++ {
+		base, got := measure(smallData), measure(largeData)
+		ratio := float64(got) / float64(max(base, time.Microsecond))
+		t.Logf("strip_html x4 data: %v to %v (x%.1f time), %s to %s allocation", base, got, ratio, mb(allocSmall), mb(allocLarge))
+		if ratio <= 9 || got <= 20*time.Millisecond {
+			return
+		}
+		if round == 2 {
+			t.Errorf("strip_html took x%.1f for x4 data (%v, %v)", ratio, base, got)
+		}
+	}
 }
 
 // knownSuperLinear lists the families known to cost more than linear time,

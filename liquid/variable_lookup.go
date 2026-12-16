@@ -27,6 +27,27 @@ type VariableLookup struct {
 // For example: "[list[settings.zero]]" returns ["[list[settings.zero]]"]
 // And: "list[settings.zero]" returns ["list", "[settings.zero]"]
 func parseVariableTokens(markup string) []string {
+	// Ruby's lax lookup splitter counts brackets even in quoted text. Pair
+	// them once so an unclosed opening bracket can be skipped without
+	// rescanning every byte that follows it.
+	var bracketEnds []int
+	if strings.IndexByte(markup, '[') >= 0 {
+		bracketEnds = make([]int, len(markup))
+		var openers []int
+		for i := 0; i < len(markup); i++ {
+			switch markup[i] {
+			case '[':
+				openers = append(openers, i)
+			case ']':
+				if len(openers) > 0 {
+					last := len(openers) - 1
+					bracketEnds[openers[last]] = i + 1
+					openers = openers[:last]
+				}
+			}
+		}
+	}
+
 	var tokens []string
 	i := 0
 
@@ -34,26 +55,14 @@ func parseVariableTokens(markup string) []string {
 		// Check if we're at the start of a bracket expression
 		switch {
 		case markup[i] == '[':
-			// Find the matching closing bracket, handling nesting
-			bracketCount := 1
-			start := i
-			i++
-			for i < len(markup) && bracketCount > 0 {
-				switch markup[i] {
-				case '[':
-					bracketCount++
-				case ']':
-					bracketCount--
-				}
-				i++
-			}
-			if bracketCount > 0 {
+			if end := bracketEnds[i]; end > i {
+				tokens = append(tokens, markup[i:end])
+				i = end
+			} else {
 				// never closed: as Ruby's VariableParser, which does not
 				// match here, the bracket is skipped and the scan goes on
-				i = start + 1
-				continue
+				i++
 			}
-			tokens = append(tokens, markup[start:i])
 		case (markup[i] >= 'a' && markup[i] <= 'z') ||
 			(markup[i] >= 'A' && markup[i] <= 'Z') ||
 			(markup[i] >= '0' && markup[i] <= '9') ||

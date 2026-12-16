@@ -329,20 +329,125 @@ func (sf *StandardFilters) Rstrip(input interface{}) string {
 	return strings.TrimRight(ToS(input, nil), " \t\n\r")
 }
 
-var (
-	stripHTMLBlocks = regexp.MustCompile(`(?s)<script.*?</script>|<!--.*?-->|<style.*?</style>`)
-	stripHTMLTags   = regexp.MustCompile(`(?s)<.*?>`)
-)
-
 // StripHTML strips HTML tags from a string.
 func (sf *StandardFilters) StripHTML(input interface{}) string {
 	s := ToS(input, nil)
-
-	// First remove script/style/comment blocks, then all HTML tags
-	result := stripHTMLBlocks.ReplaceAllString(s, "")
-	result = stripHTMLTags.ReplaceAllString(result, "")
-
+	var ctx *Context
+	if sf != nil {
+		ctx = sf.context
+	}
+	// Remove blocks before tags, as the former regular expressions did.
+	result := stripHTMLTagsLinear(stripHTMLBlocksLinear(s, ctx), ctx)
+	ctx.checkCanceled()
 	return result
+}
+
+// findStripHTMLByte and findStripHTMLMarker check cancellation while scanning
+// render data. Direct calls to StandardFilters use the faster strings searches.
+func findStripHTMLByte(s string, start int, b byte, ctx *Context) int {
+	if ctx == nil || ctx.done == nil {
+		if i := strings.IndexByte(s[start:], b); i >= 0 {
+			return start + i
+		}
+		return -1
+	}
+	for i := start; i < len(s); i++ {
+		if (i-start)&4095 == 0 {
+			ctx.checkCanceled()
+		}
+		if s[i] == b {
+			return i
+		}
+	}
+	return -1
+}
+
+func findStripHTMLMarker(s string, start int, marker string, ctx *Context) int {
+	if ctx == nil || ctx.done == nil {
+		if i := strings.Index(s[start:], marker); i >= 0 {
+			return start + i
+		}
+		return -1
+	}
+	for i := start; i+len(marker) <= len(s); i++ {
+		if (i-start)&4095 == 0 {
+			ctx.checkCanceled()
+		}
+		if s[i] == marker[0] && strings.HasPrefix(s[i:], marker) {
+			return i
+		}
+	}
+	return -1
+}
+
+func stripHTMLBlocksLinear(s string, ctx *Context) string {
+	var out strings.Builder
+	from, scan := 0, 0
+	noScriptClose, noStyleClose, noCommentClose := false, false, false
+	for {
+		open := findStripHTMLByte(s, scan, '<', ctx)
+		if open < 0 {
+			break
+		}
+		var opening, closing string
+		switch {
+		case !noScriptClose && strings.HasPrefix(s[open:], "<script"):
+			opening, closing = "<script", "</script>"
+		case !noCommentClose && strings.HasPrefix(s[open:], "<!--"):
+			opening, closing = "<!--", "-->"
+		case !noStyleClose && strings.HasPrefix(s[open:], "<style"):
+			opening, closing = "<style", "</style>"
+		default:
+			scan = open + 1
+			continue
+		}
+		end := findStripHTMLMarker(s, open+len(opening), closing, ctx)
+		if end < 0 {
+			// No later opener of this kind can have a closing marker either.
+			switch opening {
+			case "<script":
+				noScriptClose = true
+			case "<!--":
+				noCommentClose = true
+			case "<style":
+				noStyleClose = true
+			}
+			scan = open + 1
+			continue
+		}
+		out.WriteString(s[from:open])
+		scan = end + len(closing)
+		from = scan
+	}
+	if from == 0 {
+		return s
+	}
+	out.WriteString(s[from:])
+	return out.String()
+}
+
+func stripHTMLTagsLinear(s string, ctx *Context) string {
+	var out strings.Builder
+	from, scan := 0, 0
+	for {
+		open := findStripHTMLByte(s, scan, '<', ctx)
+		if open < 0 {
+			break
+		}
+		end := findStripHTMLByte(s, open+1, '>', ctx)
+		if end < 0 {
+			// There is no closing > for this or any later opening <.
+			break
+		}
+		out.WriteString(s[from:open])
+		scan = end + 1
+		from = scan
+	}
+	if from == 0 {
+		return s
+	}
+	out.WriteString(s[from:])
+	return out.String()
 }
 
 // StripNewlines strips all newline characters from a string.

@@ -396,8 +396,10 @@ func (v *Variable) render(context TagContext, safe *escapeTracker) interface{} {
 
 		// Keyword arguments are passed as one trailing map, as in Ruby
 		// (default: "x", allow_false: true calls default(input, "x", {"allow_false" => true}))
+		hasKeywords := false
 		if len(filter) > 2 {
 			if keywordArgs, ok := filter[2].(map[string]interface{}); ok && len(keywordArgs) > 0 {
+				hasKeywords = true
 				evaluated := make(map[string]interface{}, len(keywordArgs))
 				for key, arg := range keywordArgs {
 					evaluated[key] = context.Evaluate(arg)
@@ -415,7 +417,7 @@ func (v *Variable) render(context TagContext, safe *escapeTracker) interface{} {
 		if lent != nil {
 			ctx.returnFilterArgs(lent)
 		}
-		safe.filter(filterName, filterArgs)
+		safe.filter(filterName, filterArgs, hasKeywords)
 	}
 
 	return value

@@ -20,6 +20,19 @@ func renderWithOutputEscape(t *testing.T, on bool, template string, data map[str
 	return renderRuby(tmpl, data, nil)
 }
 
+func TestOutputEscapeOfKeywordMapEllipsis(t *testing.T) {
+	data := map[string]interface{}{"suffix": "<b>data</b>"}
+	escapedMap := `{&quot;x&quot;=&gt;&quot;&lt;b&gt;data&lt;/b&gt;&quot;}`
+	for _, tc := range []struct{ source, want string }{
+		{`{{ 'long text' | escape | truncate: 1, x: suffix }}`, escapedMap},
+		{`{% capture c %}one two{% endcapture %}{{ c | truncatewords: 1, x: suffix }}`, "one" + escapedMap},
+	} {
+		if got := renderWithOutputEscape(t, true, tc.source, data); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.source, got, tc.want)
+		}
+	}
+}
+
 // TestOutputEscape is the contract of EnvironmentConfig.OutputEscape: with it on,
 // a value of the render data cannot add markup to the output; raw writes HTML
 // on purpose; an output escaped by its own last filter is not escaped twice;

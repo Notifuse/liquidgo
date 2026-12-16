@@ -1,8 +1,25 @@
 package liquid
 
 import (
+	"reflect"
 	"testing"
 )
+
+func TestParseVariableTokensWithUnclosedBrackets(t *testing.T) {
+	for _, tc := range []struct {
+		markup string
+		want   []string
+	}{
+		{"arr[", []string{"arr"}},
+		{"arr[[key]tail", []string{"arr", "[key]", "tail"}},
+		{"arr['[key']", []string{"arr", "[key']"}},
+		{"arr['[[[']", []string{"arr", "[']"}},
+	} {
+		if got := parseVariableTokens(tc.markup); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("parseVariableTokens(%q) = %q, want %q", tc.markup, got, tc.want)
+		}
+	}
+}
 
 func TestVariableLookupParse(t *testing.T) {
 	tests := []struct {

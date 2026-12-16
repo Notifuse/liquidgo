@@ -31,6 +31,8 @@ func TestEqualityWithJSONData(t *testing.T) {
 		{"case when integer", `{% case v %}{% when 3 %}three{% else %}other{% endcase %}`, `{"v":3}`, "three"},
 		{"case when list of values", `{% case v %}{% when 1, 2 %}low{% else %}other{% endcase %}`, `{"v":2}`, "low"},
 		{"case when or", `{% case v %}{% when 1 or 2 %}low{% else %}other{% endcase %}`, `{"v":2}`, "low"},
+		{"case when mixed separators and quoted comma", `{% case v %}{% when "a,b", "c" or "d" %}hit{% else %}miss{% endcase %}`, `{"v":"c"}`, "hit"},
+		{"case when trailing separator in lax mode", `{% case v %}{% when 1, %}hit{% else %}miss{% endcase %}`, `{"v":1}`, "hit"},
 		{"contains element", `{% if tags contains "vip" %}Y{% else %}N{% endif %}`, `{"tags":["vip","new"]}`, "Y"},
 		{"contains no substring", `{% if tags contains "vip" %}Y{% else %}N{% endif %}`, `{"tags":["vip_gold"]}`, "N"},
 		{"contains number", `{% if ids contains 2 %}Y{% else %}N{% endif %}`, `{"ids":[1,2]}`, "Y"},

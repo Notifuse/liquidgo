@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [5.14.0-port.8]
+
+Fixes HTML escaping in `truncate` and `truncatewords`. Speeds up `strip_html` and parsing of long `when` lists and unmatched brackets. `strip_html` now respects cancellation.
+
 ## [5.14.0-port.7]
 
 ### Changed (a filter error under RaiseErrors)

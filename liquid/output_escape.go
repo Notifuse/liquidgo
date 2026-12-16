@@ -60,11 +60,10 @@ func (t *escapeTracker) start(value interface{}) {
 	t.safe = ok && t.ctx.isSafeHTML(text)
 }
 
-// filter follows the value through a filter; args are the filter's arguments
-// as parsed. truncate and truncatewords keep the value safe only when their
-// ellipsis, the second argument, is written in the template: from the data, it
-// would add markup.
-func (t *escapeTracker) filter(name string, args []interface{}) {
+// filter follows the value through a filter; args are its positional arguments
+// as parsed. A keyword map can become truncate's ellipsis, and may contain data
+// markup even when the positional arguments do not.
+func (t *escapeTracker) filter(name string, args []interface{}, hasKeywords bool) {
 	if t == nil {
 		return
 	}
@@ -72,6 +71,10 @@ func (t *escapeTracker) filter(name string, args []interface{}) {
 	case outputEscapeSafeFilters[name]:
 		t.safe = true
 	case outputEscapeKeepingFilters[name]:
+		if hasKeywords {
+			t.safe = false
+			return
+		}
 		if (name == "truncate" || name == "truncatewords") && len(args) > 1 {
 			if _, literal := args[1].(string); !literal {
 				t.safe = false

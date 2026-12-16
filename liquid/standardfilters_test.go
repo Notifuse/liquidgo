@@ -1,6 +1,10 @@
 package liquid
 
 import (
+	"context"
+	"errors"
+	"math/rand"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -614,6 +618,56 @@ func TestStandardFiltersStripHTML(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestStandardFiltersStripHTMLKeepsPreviousMatching(t *testing.T) {
+	blocks := regexp.MustCompile(`(?s)<script.*?</script>|<!--.*?-->|<style.*?</style>`)
+	tags := regexp.MustCompile(`(?s)<.*?>`)
+	sf := &StandardFilters{}
+	fragments := []string{"x", "<", ">", "<script", "</script>", "<!--", "-->", "<style", "</style>", "\n"}
+	samples := []string{
+		"", "plain text", "<p>text</p>", "<script>x</script>tail",
+		"<style>x</style>tail", "<!-- note -->tail", "<script<!-- note -->tail",
+		"<!-- open <b> text", "<tag without end", "<a><b>text</b></a>",
+	}
+	rng := rand.New(rand.NewSource(42))
+	for range 1000 {
+		var sample strings.Builder
+		for range rng.Intn(15) {
+			sample.WriteString(fragments[rng.Intn(len(fragments))])
+		}
+		samples = append(samples, sample.String())
+	}
+	for _, sample := range samples {
+		want := tags.ReplaceAllString(blocks.ReplaceAllString(sample, ""), "")
+		if got := sf.StripHTML(sample); got != want {
+			t.Fatalf("StripHTML(%q) = %q, want %q", sample, got, want)
+		}
+	}
+}
+
+func TestStandardFiltersStripHTMLChecksCancellation(t *testing.T) {
+	ctx := NewContext()
+	goCtx, cancel := context.WithCancel(context.Background())
+	ctx.SetCancellation(goCtx)
+	defer func() {
+		err, ok := recover().(error)
+		var canceled *CanceledError
+		if !ok || !errors.As(err, &canceled) || !errors.Is(err, context.Canceled) {
+			t.Errorf("StripHTML cancellation = %v, want CanceledError", err)
+		}
+	}()
+	(&StandardFilters{context: ctx}).StripHTML(cancelingText{cancel: cancel, text: strings.Repeat("plain", 10000)})
+}
+
+type cancelingText struct {
+	cancel context.CancelFunc
+	text   string
+}
+
+func (v cancelingText) String() string {
+	v.cancel()
+	return v.text
 }
 
 // String Filter Tests

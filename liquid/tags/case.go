@@ -11,7 +11,7 @@ var (
 	// caseSyntax matches: variable
 	caseSyntax = regexp.MustCompile(`^(` + liquid.QuotedFragment.String() + `)$`)
 	// whenSyntax matches: value [or value2] or value1, value2, value3
-	whenSyntax = regexp.MustCompile(`(?s)(` + liquid.QuotedFragment.String() + `)(?:(?:\s+or\s+|\s*,\s*)(` + liquid.QuotedFragment.String() + `.*))?`)
+	whenSyntax = regexp.MustCompile(`(` + liquid.QuotedFragment.String() + `)(?:(?:\s+or\s+|\s*,\s*)(` + liquid.QuotedFragment.String() + `))?`)
 )
 
 // CaseBlock represents a case condition block (when or else).
@@ -220,17 +220,18 @@ func (c *CaseTag) recordWhenCondition(markup string) error {
 
 	// As Ruby's parse_lax_when, a when without a condition is a syntax error
 	remainingMarkup := strings.TrimSpace(markup)
-	for first := true; first || remainingMarkup != ""; first = false {
-		matches := whenSyntax.FindStringSubmatch(remainingMarkup)
+	for {
+		matches := whenSyntax.FindStringSubmatchIndex(remainingMarkup)
 		if len(matches) == 0 {
 			return liquid.NewSyntaxErrorFor(c.ParseContext(), "errors.syntax.case_invalid_when", nil)
 		}
+		value := remainingMarkup[matches[2]:matches[3]]
 
 		// Parse the value expression
 		// blank and empty are compared by their method, as Ruby's
 		// Condition.parse_expression
-		valueExpr := c.Block.ParseContext().ParseExpression(matches[1])
-		if ml := liquid.MethodLiteralOf(matches[1]); ml != nil {
+		valueExpr := c.Block.ParseContext().ParseExpression(value)
+		if ml := liquid.MethodLiteralOf(value); ml != nil {
 			valueExpr = ml
 		}
 
@@ -244,12 +245,12 @@ func (c *CaseTag) recordWhenCondition(markup string) error {
 		// Add to blocks
 		c.blocks = append(c.blocks, caseCond)
 
-		// Get remaining markup
-		if len(matches) > 2 && matches[2] != "" {
-			remainingMarkup = strings.TrimSpace(matches[2])
-		} else {
-			remainingMarkup = ""
+		// The optional second value starts the next match. No match scans or
+		// copies the whole suffix after it, so a long when stays linear.
+		if matches[4] < 0 {
+			break
 		}
+		remainingMarkup = remainingMarkup[matches[4]:]
 	}
 
 	return nil
