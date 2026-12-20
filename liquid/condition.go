@@ -103,7 +103,11 @@ func (c *Condition) Evaluate(context ConditionContext) (bool, error) {
 	var result bool
 	var err error
 
+	// An if tag can hold any number of and/or conditions and elsif
+	// branches, so the cancellation is checked before each condition.
+	ctx, _ := context.(*Context)
 	for {
+		ctx.checkCanceled()
 		result, err = c.interpretCondition(condition.left, condition.right, condition.operator, condition.operate, context)
 		if err != nil {
 			return false, err

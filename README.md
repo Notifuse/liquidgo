@@ -120,7 +120,7 @@ the template or in the data. The options of a render:
 | `liquid.WithStrictVariables()`, `liquid.WithStrictFilters()` | an undefined variable or filter is an error |
 | `liquid.RaiseErrors()` | the first error ends the render, as Ruby's `render!` |
 
-The context bounds the time: past its deadline, the render stops at its next node.
+The context bounds the time: past its deadline, the render stops at its next node, filter or condition.
 
 ### Errors
 
@@ -160,7 +160,7 @@ A template is untrusted input. Each threat is countered and tested:
 | Threat | Countered by | Tests |
 |---|---|---|
 | A loop, a string or an output that grows without end | the render length, render score and assign score limits, checked as the render goes, filters included | `TestHostileTemplatesAreBounded` (26 templates), `TestFilterResultsStayWithinTheRenderLength` |
-| A render that runs too long | the deadline of the context, checked at each node | `TestRenderLimitsAndCancellation` |
+| A render that runs too long | the deadline of the context, checked at each node, filter and condition | `TestRenderLimitsAndCancellation`, `TestCancellationInsideATag` |
 | Nesting deep enough to exhaust the stack | blocks, lookups and brackets nested more than 100 deep are refused while parsing | `TestSecurity_MoreThanMaxDepthNestedBlocksRaisesException`, `TestHostileTemplatesAreBounded` |
 | A partial that renders itself | the depth of partials is bounded | `TestRecursivePartialsAreBounded` |
 | Reading the fields or methods of a Go value | nothing is read by reflection: only maps, lists, `ToLiquid()` and the keys a drop declares | `TestAPlainStructExposesNothing`, `TestATemplateCannotCallAMethodOfAPlainStruct` |

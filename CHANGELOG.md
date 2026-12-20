@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Fixed
+- **A cancellation stops the render inside a tag**: it is checked before each filter of a variable
+  and each condition of an `if` (its and/or chain and its `elsif` branches), not only between
+  nodes. A tag with a long chain of filters or conditions ran on past the context's deadline.
+
+### Tests
+- `TestCancellationInsideATag`: a cancellation before the next filter, the next condition of an
+  and/or chain and the next `elsif` ends the render with a `CanceledError`, and the rest of the
+  tag is not evaluated.
+
 ## [5.14.0-port.8]
 
 Fixes HTML escaping in `truncate` and `truncatewords`. Speeds up `strip_html` and parsing of long `when` lists and unmatched brackets. `strip_html` now respects cancellation.

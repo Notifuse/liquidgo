@@ -409,6 +409,9 @@ func (c *Context) Invoke(method string, obj interface{}, args ...interface{}) in
 // invokeFilter is Invoke for fn, the filter method resolves to (nil for an
 // unknown one).
 func (c *Context) invokeFilter(method string, fn FilterFunc, obj interface{}, args []interface{}) interface{} {
+	// A variable can chain any number of filters, so the cancellation is
+	// checked before each one, not only between nodes.
+	c.checkCanceled()
 	var result interface{}
 	var err error
 	if fn != nil {
@@ -794,8 +797,9 @@ func (c *Context) ParseContext() ParseContextInterface {
 	return nil
 }
 
-// SetCancellation makes the render stop once goCtx is done: the next node or
-// loop iteration raises a CanceledError, which ends the render.
+// SetCancellation makes the render stop once goCtx is done: the next node,
+// loop iteration, filter or condition raises a CanceledError, which ends the
+// render.
 func (c *Context) SetCancellation(goCtx gocontext.Context) {
 	c.cancel = goCtx
 	c.done = nil

@@ -276,6 +276,58 @@ func TestRenderLimitsAndCancellation(t *testing.T) {
 	}
 }
 
+// A cancellation stops the render inside one tag: before the next filter of
+// a variable, the next condition of an and/or chain, or the next elsif.
+func TestCancellationInsideATag(t *testing.T) {
+	for _, src := range []string{
+		`{{ 1 | cancel | read }}`,
+		`{% if d.cancel or d.read %}x{% endif %}`,
+		`{% if d.cancel %}x{% elsif d.read %}y{% endif %}`,
+	} {
+		ctx, cancel := gocontext.WithCancel(gocontext.Background())
+		drop := &rcCancelDrop{cancel: cancel}
+		filters := liquid.WithFilters(
+			liquid.Filter("cancel", func(_ *liquid.Context, input interface{}, _ ...interface{}) (interface{}, error) {
+				cancel()
+				return input, nil
+			}),
+			liquid.Filter("read", func(_ *liquid.Context, input interface{}, _ ...interface{}) (interface{}, error) {
+				drop.reads++
+				return input, nil
+			}),
+		)
+		_, err := rcParse(t, rcEnv(), src).Render(ctx, map[string]interface{}{"d": drop}, filters)
+		cancel()
+		var canceled *liquid.CanceledError
+		if !errors.As(err, &canceled) {
+			t.Errorf("%s: err = %v, want a CanceledError", src, err)
+		}
+		if drop.reads != 0 {
+			t.Errorf("%s: read %d times after the cancellation, want 0", src, drop.reads)
+		}
+	}
+}
+
+// rcCancelDrop cancels its render when a template reads its cancel key, and
+// counts the reads of its read key.
+type rcCancelDrop struct {
+	cancel gocontext.CancelFunc
+	reads  int
+}
+
+// LiquidGet returns the key a template reads.
+func (d *rcCancelDrop) LiquidGet(_ *liquid.Context, key string) (interface{}, bool, error) {
+	switch key {
+	case "cancel":
+		d.cancel()
+		return false, true, nil
+	case "read":
+		d.reads++
+		return false, true, nil
+	}
+	return nil, false, nil
+}
+
 type rcPanicFilters struct{}
 
 func (f *rcPanicFilters) Explode(input interface{}) interface{} {
