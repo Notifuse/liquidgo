@@ -214,9 +214,9 @@ Every difference, deliberate or not, is listed with its reason:
 
 ## Version
 
-Current version: **5.14.0**, port revision 8 (`liquid.Version`, `liquid.PortRevision`). The minor
+Current version: **5.14.0**, port revision 9 (`liquid.Version`, `liquid.PortRevision`). The minor
 version is Shopify's: port revision N of Shopify Liquid 5.14.0 is tagged `v5.14.(N-1)`, so
-revision 8 is `v5.14.7`. `v5.14.0` is retracted: it made `false` blank, which changed the display
+revision 9 is `v5.14.8`. `v5.14.0` is retracted: it made `false` blank, which changed the display
 conditions of Notifuse. The port of 5.11.0 ended at revision 12, `v5.11.11`.
 
 ## Contributing
