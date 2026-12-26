@@ -141,6 +141,11 @@ func truthy(value interface{}) bool {
 }
 
 func (c *Condition) interpretCondition(left, right interface{}, op string, operator ConditionOperator, context ConditionContext) (bool, error) {
+	// One node can hold any number of comparisons: and/or, elsif, when.
+	if ctx, ok := context.(*Context); ok {
+		ctx.checkCanceled()
+	}
+
 	// If operator is empty, just evaluate the left side
 	if op == "" {
 		return truthy(ToLiquidValue(context.Evaluate(left))), nil

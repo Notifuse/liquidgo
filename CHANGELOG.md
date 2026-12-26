@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+A cancelled render now stops before the next filter of a chain and the next comparison of an `if`, `unless`, `elsif` or `case`. It ran the whole tag first, which could take several seconds past the deadline.
+
 ## [5.14.0-port.8]
 
 Fixes HTML escaping in `truncate` and `truncatewords`. Speeds up `strip_html` and parsing of long `when` lists and unmatched brackets. `strip_html` now respects cancellation.
