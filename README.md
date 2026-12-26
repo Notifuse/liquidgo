@@ -183,7 +183,7 @@ Limits are off by default, as in Ruby: set them for untrusted templates (see the
   renders with the Ruby gem on each pull request; liquidgo matches each or lists why not.
 - **Fuzzing**: two minutes on each pull request, for panics and outputs that change from one parse
   to the next.
-- **Guard mutations**: 40 checks of the library are removed one at a time, and a test must fail
+- **Guard mutations**: 42 checks of the library are removed one at a time, and a test must fail
   each time (`scripts/guard_mutations`), before each release.
 - **Platforms**: the suite runs on amd64, arm64, 386 and Windows, and under the race detector;
   coverage stays over 90%.
